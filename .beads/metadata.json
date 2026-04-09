@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "webhook_handler",
+  "project_id": "20d4ef76-e7fc-4074-99cc-33929a69ef0a"
+}
