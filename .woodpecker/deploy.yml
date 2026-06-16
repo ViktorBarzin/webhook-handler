@@ -1,0 +1,23 @@
+when:
+  - event: manual
+
+steps:
+  - name: check-vars
+    image: alpine
+    commands:
+      - "[ -n \"$IMAGE_TAG\" ] || (echo 'IMAGE_TAG not set, skipping deploy'; exit 78)"
+
+  - name: deploy
+    image: bitnami/kubectl:latest
+    commands:
+      - "kubectl set image deployment/webhook-handler webhook-handler=${IMAGE_NAME}:${IMAGE_TAG} -n webhook-handler"
+      - "kubectl rollout status deployment/webhook-handler -n webhook-handler --timeout=300s"
+
+  - name: notify
+    image: plugins/slack
+    settings:
+      webhook:
+        from_secret: slack-webhook-url
+      channel: general
+    when:
+      - status: [success, failure]

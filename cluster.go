@@ -31,15 +31,16 @@ func authToken() string {
 	return string(f)
 }
 
-// Send PATCH request to the k8s API to update deployment
-func deploy(namespace, deployment string) error {
-	tr := &http.Transport{
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+func k8sClient() *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		},
 	}
-	client := &http.Client{Transport: tr}
+}
 
-	params := patchArgs()
-	req, err := http.NewRequest("PATCH", kubernetesDeploymentEndpoint(namespace, deployment), bytes.NewBuffer([]byte(params)))
+func k8sPatch(url, body string) error {
+	req, err := http.NewRequest("PATCH", url, bytes.NewBuffer([]byte(body)))
 	if err != nil {
 		return fmt.Errorf("error building request: %v", err)
 	}
@@ -48,7 +49,7 @@ func deploy(namespace, deployment string) error {
 	req.Header.Set("Content-Type", "application/strategic-merge-patch+json")
 
 	log.Printf("DEBUG:sending request: %v", req)
-	resp, err := client.Do(req)
+	resp, err := k8sClient().Do(req)
 	log.Printf("DEBUG:request response: %v", resp)
 	if err != nil {
 		return fmt.Errorf("error sending request: %v", err)
@@ -62,9 +63,31 @@ func deploy(namespace, deployment string) error {
 	return nil
 }
 
-func patchArgs() string {
+// deploy restarts a deployment by patching the restartedAt annotation
+func deploy(namespace, deployment string) error {
+	return k8sPatch(kubernetesDeploymentEndpoint(namespace, deployment), patchRestart())
+}
+
+// deployWithImage sets a specific container image on a deployment
+func deployWithImage(namespace, deployment, container, image string) error {
+	patch := fmt.Sprintf(`{
+    "spec": {
+        "template": {
+            "spec": {
+                "containers": [{
+                    "name": "%s",
+                    "image": "%s"
+                }]
+            }
+        }
+    }
+}`, container, image)
+	return k8sPatch(kubernetesDeploymentEndpoint(namespace, deployment), patch)
+}
+
+func patchRestart() string {
 	now := fmt.Sprint(time.Now().Format(time.RFC3339))
-	res := fmt.Sprintf(`{
+	return fmt.Sprintf(`{
     "spec": {
         "template": {
             "metadata": {
@@ -75,7 +98,6 @@ func patchArgs() string {
         }
     }
 }`, now)
-	return res
 }
 
 func kubernetesDeploymentEndpoint(namespace, deployment string) string {

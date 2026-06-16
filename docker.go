@@ -15,9 +15,10 @@ const (
 	dockerhubPath              = "/dockerhub"
 	dockerSecretEnvironmentVar = "WEBHOOKSECRET"
 
-	secretArg         = "s"
+	secretArg        = "s"
 	deploymentNameArg = "d"
 	namespaceArg      = "n"
+	containerNameArg  = "c"
 )
 
 func derivedSecret(namespace, deployment string) string {
@@ -45,7 +46,7 @@ func dockerHubHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch payload.(type) {
+	switch p := payload.(type) {
 	case docker.BuildPayload:
 		namespace, ok := r.URL.Query()[namespaceArg]
 		if !ok || len(namespace) == 0 {
@@ -58,7 +59,7 @@ func dockerHubHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(namespace) > 1 || len(deploymentName) > 1 {
-			writeError(w, 400, fmt.Sprintf("Must not specify namespace and deployment name more than once"))
+			writeError(w, 400, "Must not specify namespace and deployment name more than once")
 			return
 		}
 
@@ -66,12 +67,29 @@ func dockerHubHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 403, fmt.Sprintf("Invalid Dockerhub payload: %s", r.URL.RequestURI()))
 			return
 		}
-		err = deploy(namespace[0], deploymentName[0])
+
+		tag := p.PushData.Tag
+		repoName := p.Repository.RepoName
+		// Container name defaults to deployment name if not specified
+		containerName := r.URL.Query().Get(containerNameArg)
+		if containerName == "" {
+			containerName = deploymentName[0]
+		}
+
+		if tag != "" && repoName != "" {
+			image := fmt.Sprintf("%s:%s", repoName, tag)
+			log.Printf("Deploying image %s to %s/%s (container: %s)", image, namespace[0], deploymentName[0], containerName)
+			err = deployWithImage(namespace[0], deploymentName[0], containerName, image)
+		} else {
+			log.Printf("No tag/repo in payload, restarting %s/%s", namespace[0], deploymentName[0])
+			err = deploy(namespace[0], deploymentName[0])
+		}
 		if err != nil {
-			writeError(w, 400, err.Error())
+			writeError(w, 500, err.Error())
+			return
 		}
 		w.WriteHeader(200)
-		w.Write([]byte("OK"))
+		w.Write([]byte(fmt.Sprintf("OK: deployed %s:%s", repoName, tag)))
 	}
 	log.Printf("Request OK: %s %s%s", r.UserAgent(), r.RemoteAddr, r.URL.RequestURI())
 }
