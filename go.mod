@@ -10,5 +10,5 @@ require (
 	github.com/stretchr/testify v1.6.1 // indirect
 	github.com/viktorbarzin/gorbac v0.0.0-20210313125556-e67604920c0b // indirect
 	gopkg.in/go-playground/webhooks.v5 v5.14.0
-	gopkg.in/yaml.v3 v3.0.0-20210107192922-496545a6307b // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
