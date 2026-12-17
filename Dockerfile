@@ -1,7 +1,7 @@
 # Get infra cli
-FROM viktorbarzin/infra:latest AS infra-cli
+FROM viktorbarzin/infra:latest@sha256:215c907970fb23cdec866f49d267f3e1f8c8233bf47e417f458d9282fb8aa1e8 AS infra-cli
 
-FROM golang:alpine as webhook-handler
+FROM golang:alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d as webhook-handler
 RUN apk add --update openssh wireguard-tools
 RUN mkdir /app 
 ADD . /app/
